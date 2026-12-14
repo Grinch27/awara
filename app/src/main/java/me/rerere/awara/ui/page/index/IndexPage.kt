@@ -5,6 +5,7 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.VideoLabel
 import androidx.compose.material3.Icon
@@ -57,7 +58,7 @@ fun IndexPage(
     // Keep selection above the two window layouts.
     var selectedName by rememberSaveable(userId) { mutableStateOf(defaultName) }
     val current = navigations.firstOrNull {
-        it.name == selectedName && it.name in defaultEntryNavigations
+        it.name == selectedName && (it.name in defaultEntryNavigations || it.name == "my")
     } ?: navigations.first { it.name == defaultName }
 
     LaunchedEffect(preferredHomeSection.value) {
@@ -72,9 +73,15 @@ fun IndexPage(
         vm.updateSubscriptionSelection(userId, current.subscriptionType)
     }
 
+    LaunchedEffect(userId, current.name == "my") {
+        vm.loadCounts(if (current.name == "my") userId else null)
+    }
+
     val onNavigationSelected: (String) -> Unit = { name ->
-        if (navigations.any { it.name == name }) {
-            if (name in defaultEntryNavigations) {
+        if (userId == null && name in listOf("subscription", "subscription_image")) {
+            router.navigate("login")
+        } else if (navigations.any { it.name == name }) {
+            if (name in defaultEntryNavigations || name == "my") {
                 selectedName = name
             } else {
                 router.navigate(name)
@@ -86,6 +93,7 @@ fun IndexPage(
             "subscription", "subscription_image" ->
                 IndexSubscriptionPage(vm, requireNotNull(current.subscriptionType), userId)
             "image" -> IndexImagePage(vm)
+            "my" -> IndexMyPage(vm, onNavigationSelected)
             "forum" -> IndexForumPage(
                 onBrowseVideo = { onNavigationSelected("video") },
                 onBrowseImage = { onNavigationSelected("image") },
@@ -96,9 +104,9 @@ fun IndexPage(
 
     when (rememberWindowSizeClass().widthSizeClass) {
         WindowWidthSizeClass.Expanded, WindowWidthSizeClass.Medium ->
-            IndexPageTabletLayout(vm, navigations, current, onNavigationSelected, content)
+            IndexPageTabletLayout(current, onNavigationSelected, content)
         WindowWidthSizeClass.Compact ->
-            IndexPagePhoneLayout(vm, navigations, current, onNavigationSelected, content)
+            IndexPagePhoneLayout(current, onNavigationSelected, content)
     }
 
     UpdateCheck(vm)
@@ -194,6 +202,12 @@ val indexNavigations = listOf(
         },
     ),
     IndexNavigation(
+        name = "my",
+        titleRes = R.string.index_nav_my,
+        title = { Text(stringResource(R.string.index_nav_my), maxLines = 1) },
+        icon = { Icon(Icons.Outlined.Person, null) },
+    ),
+    IndexNavigation(
         name = "history",
         titleRes = R.string.drawer_history,
         title = {
@@ -224,6 +238,24 @@ val indexNavigations = listOf(
         },
     ),
 )
+
+// One section selection drives both the primary task and its media tab.
+internal enum class IndexTask(val entryName: String) {
+    DISCOVER("video"),
+    SUBSCRIPTION("subscription"),
+    FORUM("forum"),
+    MY("my");
+
+    companion object {
+        fun fromSection(name: String): IndexTask = when (name) {
+            "video", "image" -> DISCOVER
+            "subscription", "subscription_image" -> SUBSCRIPTION
+            "forum" -> FORUM
+            "my" -> MY
+            else -> error("Not a home section: $name")
+        }
+    }
+}
 
 internal val defaultEntryNavigations = indexNavigations
     .filter { it.groupRes != null || it.name == "forum" }

@@ -1,7 +1,7 @@
 package me.rerere.awara.ui.page.index
 
-// TODO(user): Decide whether the drawer should keep only primary navigation and utility actions, or also host a future home preset rail.
-// TODO(agent): Keep this drawer aligned with the EhViewer-style primary nav; avoid reintroducing saved-view management here.
+// Requirements: account and utility content only; primary tasks live in the home shell.
+// Verify: guest login, account changes, profile username and large-font layout.
 
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
@@ -29,7 +29,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -48,10 +47,8 @@ import me.rerere.awara.ui.stores.UserStoreAction
 import me.rerere.awara.ui.stores.collectAsState
 
 @Composable
-fun IndexDrawer(
+fun IndexMyPage(
     vm: IndexVM,
-    navigations: List<IndexNavigation>,
-    selectedNavigationName: String?,
     onNavigationSelected: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -60,13 +57,7 @@ fun IndexDrawer(
     val router = LocalRouterProvider.current
     val message = LocalMessageProvider.current
 
-    LaunchedEffect(userState.user?.id) {
-        userState.user?.id?.let { userId ->
-            vm.loadCounts(userId)
-        }
-    }
-
-    val accountSubtitle = userState.user?.displayName ?: "未登录"
+    val countsMatch = userState.user != null && vm.state.countsAccountId == userState.user?.id
 
     Column(
         modifier = modifier
@@ -97,46 +88,33 @@ fun IndexDrawer(
                     modifier = Modifier.size(52.dp),
                     user = userState.user,
                     onClick = {
-                        userState.user?.id?.let { userId ->
-                            router.navigate("user/${Uri.encode(userId)}")
-                        } ?: router.navigate("login")
+                        val user = userState.user
+                        if (user == null) {
+                            router.navigate("login")
+                        } else if (user.hasNavigableProfile) {
+                            router.navigate("user/${Uri.encode(user.username)}")
+                        }
                     },
                     showOnlineStatus = false,
                 )
 
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                    )
-                    Text(
-                        text = accountSubtitle,
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
                     userState.user?.let { user ->
+                        Text(
+                            text = user.displayName,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                         Text(
                             text = user.displayHandle,
                             style = MaterialTheme.typography.labelMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                    } ?: TextButton(onClick = { router.navigate("login") }) {
+                        Text(stringResource(R.string.login_button))
                     }
-
-                    Text(
-                        text = if (userState.user != null) {
-                            accountSubtitle
-                        } else {
-                            stringResource(R.string.login_button)
-                        },
-                        style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.padding(top = 8.dp),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
                 }
 
                 if (userState.user != null) {
@@ -160,7 +138,7 @@ fun IndexDrawer(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 DrawerStatCard(
-                    value = vm.state.followingCount.toString(),
+                    value = if (countsMatch) vm.state.followingCount.toString() else "—",
                     label = stringResource(R.string.following),
                     onClick = {
                         userState.user?.id?.let { userId ->
@@ -170,7 +148,7 @@ fun IndexDrawer(
                     modifier = Modifier.weight(1f),
                 )
                 DrawerStatCard(
-                    value = vm.state.followerCount.toString(),
+                    value = if (countsMatch) vm.state.followerCount.toString() else "—",
                     label = stringResource(R.string.follower),
                     onClick = {
                         userState.user?.id?.let { userId ->
@@ -180,20 +158,20 @@ fun IndexDrawer(
                     modifier = Modifier.weight(1f),
                 )
                 DrawerStatCard(
-                    value = vm.state.friendsCount.toString(),
+                    value = if (countsMatch) vm.state.friendsCount.toString() else "—",
                     label = stringResource(R.string.friends),
                     onClick = {
                         router.navigate("friends/${userState.user?.id}?self=true")
                     },
-                    badgeCount = vm.state.notificationCounts.friendRequests,
+                    badgeCount = if (countsMatch) vm.state.notificationCounts.friendRequests else 0,
                     modifier = Modifier.weight(1f),
                 )
             }
         }
 
         DrawerNavigationSection(
-            navigations = navigations,
-            selectedNavigationName = selectedNavigationName,
+            navigations = indexNavigations.filter { it.name in listOf("history", "download", "setting") },
+            selectedNavigationName = null,
             onNavigationSelected = onNavigationSelected,
         )
     }

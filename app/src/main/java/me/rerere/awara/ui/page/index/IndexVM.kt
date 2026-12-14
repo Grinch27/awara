@@ -51,6 +51,8 @@ class IndexVM(
 
     private var subscriptionJob: Job? = null
     private var subscriptionGeneration = 0L
+    private var countsJob: Job? = null
+    private var countsGeneration = 0L
 
     init {
         loadVideoList()
@@ -157,13 +159,23 @@ class IndexVM(
         }
     }
 
-    fun loadCounts(userId: String) {
-        viewModelScope.launch {
+    fun loadCounts(userId: String?) {
+        countsJob?.cancel()
+        val generation = ++countsGeneration
+        state = state.copy(
+            countsAccountId = userId,
+            followingCount = 0,
+            followerCount = 0,
+            friendsCount = 0,
+            notificationCounts = Notification(),
+        )
+        if (userId == null) return
+        countsJob = viewModelScope.launch {
             launch {
                 runAPICatching {
                     userRepo.getFollowingCount(userId = userId)
                 }.onSuccess {
-                    state = state.copy(followingCount = it)
+                    if (generation == countsGeneration) state = state.copy(followingCount = it)
                 }.onError {
                     Log.i(TAG, "loadCounts: $it")
                 }.onSuccess {
@@ -178,7 +190,7 @@ class IndexVM(
                 runAPICatching {
                     userRepo.getFollowerCount(userId = userId)
                 }.onSuccess {
-                    state = state.copy(followerCount = it)
+                    if (generation == countsGeneration) state = state.copy(followerCount = it)
                 }
             }
 
@@ -186,7 +198,7 @@ class IndexVM(
                 runAPICatching {
                     userRepo.getFriendCount(userId = userId)
                 }.onSuccess {
-                    state = state.copy(friendsCount = it)
+                    if (generation == countsGeneration) state = state.copy(friendsCount = it)
                 }
             }
 
@@ -194,7 +206,7 @@ class IndexVM(
                 runAPICatching {
                     userRepo.getNotificationCounts()
                 }.onSuccess {
-                    state = state.copy(notificationCounts = it)
+                    if (generation == countsGeneration) state = state.copy(notificationCounts = it)
                 }
             }
         }
@@ -349,6 +361,7 @@ class IndexVM(
         val imageLoadingMore: Boolean = false,
         val imageHasMore: Boolean = true,
         val imageList: List<Media> = emptyList(),
+        val countsAccountId: String? = null,
         val followingCount: Int = 0,
         val followerCount: Int = 0,
         val friendsCount: Int = 0,

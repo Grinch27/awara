@@ -4,7 +4,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Subscriptions
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material3.DropdownMenu
@@ -12,6 +16,12 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,6 +37,8 @@ import me.rerere.awara.ui.component.iwara.MEDIA_LIST_MODE_DETAIL
 import me.rerere.awara.ui.component.iwara.MEDIA_LIST_MODE_THUMBNAIL
 import me.rerere.awara.ui.component.iwara.rememberMediaListModePreference
 import me.rerere.awara.ui.page.index.IndexNavigation
+import me.rerere.awara.ui.page.index.IndexTask
+import me.rerere.awara.ui.page.index.indexNavigations
 
 @Composable
 internal fun IndexTopBarTitle(
@@ -34,7 +46,7 @@ internal fun IndexTopBarTitle(
     modifier: Modifier = Modifier,
 ) {
     Text(
-        text = stringResource(currentNavigation.titleRes),
+        text = stringResource(currentNavigation.groupRes ?: currentNavigation.titleRes),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier,
@@ -51,6 +63,83 @@ internal fun IndexTopBarActions(
     }
 
     if (showViewMenu) IndexViewMenu()
+}
+
+@Composable
+internal fun IndexSecondaryTabs(
+    current: IndexNavigation,
+    onNavigationSelected: (String) -> Unit,
+) {
+    val group = current.groupRes ?: return
+    val sections = indexNavigations.filter { it.groupRes == group }
+    PrimaryTabRow(selectedTabIndex = sections.indexOfFirst { it.name == current.name }) {
+        sections.forEach { section ->
+            Tab(
+                selected = section.name == current.name,
+                onClick = { onNavigationSelected(section.name) },
+                text = section.title,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun IndexTaskNavigation(
+    current: IndexNavigation,
+    onNavigationSelected: (String) -> Unit,
+    rail: Boolean,
+) {
+    val selected = IndexTask.fromSection(current.name)
+    if (rail) {
+        NavigationRail {
+            IndexTask.entries.forEach { task ->
+                NavigationRailItem(
+                    selected = selected == task,
+                    onClick = { if (selected != task) onNavigationSelected(task.entryName) },
+                    icon = { IndexTaskIcon(task) },
+                    label = { IndexTaskLabel(task) },
+                )
+            }
+        }
+    } else {
+        NavigationBar {
+            IndexTask.entries.forEach { task ->
+                NavigationBarItem(
+                    selected = selected == task,
+                    onClick = { if (selected != task) onNavigationSelected(task.entryName) },
+                    icon = { IndexTaskIcon(task) },
+                    label = { IndexTaskLabel(task) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun IndexTaskIcon(task: IndexTask) {
+    Icon(
+        imageVector = when (task) {
+            IndexTask.DISCOVER -> Icons.Outlined.Explore
+            IndexTask.SUBSCRIPTION -> Icons.Outlined.Subscriptions
+            IndexTask.FORUM -> Icons.Outlined.Forum
+            IndexTask.MY -> Icons.Outlined.Person
+        },
+        contentDescription = null,
+    )
+}
+
+@Composable
+private fun IndexTaskLabel(task: IndexTask) {
+    Text(
+        stringResource(when (task) {
+            IndexTask.DISCOVER -> R.string.index_nav_discover
+            IndexTask.SUBSCRIPTION -> R.string.index_nav_subscription
+            IndexTask.FORUM -> R.string.index_nav_forum
+            IndexTask.MY -> R.string.index_nav_my
+        }),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 @Composable
