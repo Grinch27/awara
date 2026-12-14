@@ -73,6 +73,8 @@ import me.rerere.awara.ui.component.iwara.param.rating.DEFAULT_MEDIA_RATING
 import me.rerere.awara.ui.component.iwara.param.rating.MediaRatingKeys
 import me.rerere.awara.ui.component.iwara.param.rating.SETTING_MEDIA_SEARCH_RATING
 import me.rerere.awara.ui.page.index.SETTING_HOME_DEFAULT_SECTION
+import me.rerere.awara.ui.page.index.defaultEntryNavigations
+import me.rerere.awara.ui.page.index.indexNavigations
 import me.rerere.awara.util.AppLogger
 import me.rerere.awara.util.DEFAULT_NETWORK_DOH_ENDPOINT
 import me.rerere.awara.util.DEFAULT_NETWORK_DOH_UPSTREAM
@@ -741,17 +743,10 @@ private fun AppearanceSettingsSection(
         if (showHomeDefault) {
             SettingPickerItem(
                 state = homeDefaultSection,
-                items = listOf("subscription", "video", "image", "forum"),
+                items = defaultEntryNavigations,
                 itemLabel = { section ->
-                    Text(
-                        text = when (section) {
-                            "subscription" -> stringResource(R.string.index_nav_subscription)
-                            "video" -> stringResource(R.string.index_nav_video)
-                            "image" -> stringResource(R.string.index_nav_image)
-                            "forum" -> stringResource(R.string.index_nav_forum)
-                            else -> section
-                        },
-                    )
+                    val titleRes = indexNavigations.firstOrNull { it.name == section }?.titleRes
+                    Text(if (titleRes != null) stringResource(titleRes) else section)
                 },
                 title = {
                     Text(stringResource(R.string.setting_look_home_default_title))

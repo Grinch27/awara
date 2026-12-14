@@ -13,11 +13,13 @@ import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridS
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.collectLatest
 import me.rerere.awara.ui.component.common.Spin
+import me.rerere.awara.ui.component.common.UiState
 import me.rerere.awara.ui.component.common.UiStateBox
 import me.rerere.awara.ui.component.iwara.MediaCard
 import me.rerere.awara.ui.component.iwara.mediaListGridCells
@@ -27,15 +29,24 @@ import me.rerere.awara.ui.page.index.IndexVM
 @Composable
 fun IndexSubscriptionPage(
     vm: IndexVM,
+    type: IndexVM.SubscriptionType,
+    accountId: String?,
 ) {
+    if (accountId == null || vm.state.subscriptionAccountId != accountId ||
+        vm.state.subscriptionType != type
+    ) {
+        UiStateBox(state = UiState.Loading, modifier = Modifier.fillMaxSize()) {}
+        return
+    }
     val listMode by rememberMediaListModePreference()
-    val gridState = rememberLazyStaggeredGridState()
+    val gridState = key(accountId, type) { rememberLazyStaggeredGridState() }
 
     LaunchedEffect(gridState, vm.state.subscriptions.size, vm.state.subscriptionHasMore, vm.state.subscriptionLoadingMore) {
         snapshotFlow {
             gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
         }.collectLatest { lastVisibleIndex ->
             if (
+                vm.state.subscriptionState == UiState.Success &&
                 vm.state.subscriptionHasMore &&
                 !vm.state.subscriptionLoadingMore &&
                 vm.state.subscriptions.isNotEmpty() &&

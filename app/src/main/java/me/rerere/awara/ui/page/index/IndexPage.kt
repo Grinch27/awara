@@ -5,7 +5,6 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.Subscriptions
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.VideoLabel
 import androidx.compose.material3.Icon
@@ -13,11 +12,24 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import kotlinx.coroutines.flow.collectLatest
 import me.rerere.awara.R
 import me.rerere.awara.ui.LocalDialogProvider
+import me.rerere.awara.ui.LocalRouterProvider
+import me.rerere.awara.ui.page.index.pager.IndexForumPage
+import me.rerere.awara.ui.page.index.pager.IndexImagePage
+import me.rerere.awara.ui.page.index.pager.IndexSubscriptionPage
+import me.rerere.awara.ui.page.index.pager.IndexVideoPage
+import me.rerere.awara.ui.stores.LocalUserStore
+import me.rerere.awara.ui.stores.collectAsState
+import me.rerere.compose_setting.preference.rememberStringPreference
 import me.rerere.awara.ui.component.iwara.RichText
 import me.rerere.awara.ui.hooks.rememberWindowSizeClass
 import me.rerere.awara.ui.page.index.layout.IndexPagePhoneLayout
@@ -30,15 +42,63 @@ import org.koin.androidx.compose.koinViewModel
 fun IndexPage(
     vm: IndexVM = koinViewModel()
 ) {
-    val windowSizeClass = rememberWindowSizeClass()
-    when (windowSizeClass.widthSizeClass) {
-        WindowWidthSizeClass.Expanded, WindowWidthSizeClass.Medium -> {
-            IndexPageTabletLayout(vm)
-        }
+    val userId = LocalUserStore.current.collectAsState().user?.id
+    val router = LocalRouterProvider.current
+    val navigations = remember(userId) {
+        indexNavigations.filter { !it.needLogin || userId != null }
+    }
+    val preferredHomeSection = rememberStringPreference(
+        key = SETTING_HOME_DEFAULT_SECTION,
+        default = "video",
+    )
+    val defaultName = preferredHomeSection.value.takeIf { name ->
+        name in defaultEntryNavigations && navigations.any { it.name == name }
+    } ?: "video"
+    // Keep selection above the two window layouts.
+    var selectedName by rememberSaveable(userId) { mutableStateOf(defaultName) }
+    val current = navigations.firstOrNull {
+        it.name == selectedName && it.name in defaultEntryNavigations
+    } ?: navigations.first { it.name == defaultName }
 
-        WindowWidthSizeClass.Compact -> {
-            IndexPagePhoneLayout(vm)
+    LaunchedEffect(preferredHomeSection.value) {
+        if (preferredHomeSection.value !in defaultEntryNavigations) {
+            preferredHomeSection.value = defaultName
         }
+    }
+    LaunchedEffect(current.name, selectedName) {
+        if (selectedName != current.name) selectedName = current.name
+    }
+    LaunchedEffect(userId, current.subscriptionType) {
+        vm.updateSubscriptionSelection(userId, current.subscriptionType)
+    }
+
+    val onNavigationSelected: (String) -> Unit = { name ->
+        if (navigations.any { it.name == name }) {
+            if (name in defaultEntryNavigations) {
+                selectedName = name
+            } else {
+                router.navigate(name)
+            }
+        }
+    }
+    val content: @Composable () -> Unit = {
+        when (current.name) {
+            "subscription", "subscription_image" ->
+                IndexSubscriptionPage(vm, requireNotNull(current.subscriptionType), userId)
+            "image" -> IndexImagePage(vm)
+            "forum" -> IndexForumPage(
+                onBrowseVideo = { onNavigationSelected("video") },
+                onBrowseImage = { onNavigationSelected("image") },
+            )
+            else -> IndexVideoPage(vm)
+        }
+    }
+
+    when (rememberWindowSizeClass().widthSizeClass) {
+        WindowWidthSizeClass.Expanded, WindowWidthSizeClass.Medium ->
+            IndexPageTabletLayout(vm, navigations, current, onNavigationSelected, content)
+        WindowWidthSizeClass.Compact ->
+            IndexPagePhoneLayout(vm, navigations, current, onNavigationSelected, content)
     }
 
     UpdateCheck(vm)
@@ -86,39 +146,42 @@ data class IndexNavigation(
     val title: @Composable () -> Unit,
     val icon: @Composable () -> Unit,
     val needLogin: Boolean = false,
+    val groupRes: Int? = null,
+    val subscriptionType: IndexVM.SubscriptionType? = null,
 )
 
 val indexNavigations = listOf(
     IndexNavigation(
-        name = "subscription",
-        titleRes = R.string.index_nav_subscription,
-        title = {
-            Text(stringResource(R.string.index_nav_subscription), maxLines = 1)
-        },
-        icon = {
-            Icon(Icons.Outlined.Subscriptions, "Subscription")
-        },
-        needLogin = true
-    ),
-    IndexNavigation(
         name = "video",
-        titleRes = R.string.index_nav_video,
-        title = {
-            Text(stringResource(R.string.index_nav_video), maxLines = 1)
-        },
-        icon = {
-            Icon(Icons.Outlined.VideoLabel, "Videos")
-        },
+        titleRes = R.string.index_nav_discover_video,
+        title = { Text(stringResource(R.string.video), maxLines = 1) },
+        icon = { Icon(Icons.Outlined.VideoLabel, null) },
+        groupRes = R.string.index_nav_discover,
     ),
     IndexNavigation(
         name = "image",
-        titleRes = R.string.index_nav_image,
-        title = {
-            Text(stringResource(R.string.index_nav_image), maxLines = 1)
-        },
-        icon = {
-            Icon(Icons.Outlined.Image, "Images")
-        },
+        titleRes = R.string.index_nav_discover_image,
+        title = { Text(stringResource(R.string.image), maxLines = 1) },
+        icon = { Icon(Icons.Outlined.Image, null) },
+        groupRes = R.string.index_nav_discover,
+    ),
+    IndexNavigation(
+        name = "subscription",
+        titleRes = R.string.index_nav_subscription_video,
+        title = { Text(stringResource(R.string.video), maxLines = 1) },
+        icon = { Icon(Icons.Outlined.VideoLabel, null) },
+        needLogin = true,
+        groupRes = R.string.index_nav_subscription,
+        subscriptionType = IndexVM.SubscriptionType.VIDEO,
+    ),
+    IndexNavigation(
+        name = "subscription_image",
+        titleRes = R.string.index_nav_subscription_image,
+        title = { Text(stringResource(R.string.image), maxLines = 1) },
+        icon = { Icon(Icons.Outlined.Image, null) },
+        needLogin = true,
+        groupRes = R.string.index_nav_subscription,
+        subscriptionType = IndexVM.SubscriptionType.IMAGE,
     ),
     IndexNavigation(
         name = "forum",
@@ -161,3 +224,7 @@ val indexNavigations = listOf(
         },
     ),
 )
+
+internal val defaultEntryNavigations = indexNavigations
+    .filter { it.groupRes != null || it.name == "forum" }
+    .map { it.name }

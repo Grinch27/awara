@@ -15,6 +15,12 @@
     <string name="confirm">確定</string>
     <string name="cancel">キャンセル</string>
     <string name="index_nav_subscription">サブスクリプション</string>
+    <string name="index_nav_discover">発見</string>
+    <string name="index_nav_discover_video">発見 · 動画</string>
+    <string name="index_nav_discover_image">発見 · 画像</string>
+    <string name="index_nav_subscription_video">サブスクリプション · 動画</string>
+    <string name="index_nav_subscription_image">サブスクリプション · 画像</string>
+    <string name="setting_look_home_default_text">起動時に開く発見・購読のメディア種別またはフォーラムを選択します。</string>
     <string name="setting_title">設定</string>
     <string name="setting_search_placeholder">設定を検索</string>
     <string name="setting_search_empty">検索に一致する設定項目がありません</string>

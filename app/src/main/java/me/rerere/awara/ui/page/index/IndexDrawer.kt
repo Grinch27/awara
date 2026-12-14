@@ -33,6 +33,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import me.rerere.awara.R
@@ -56,9 +59,6 @@ fun IndexDrawer(
     val userState = userStore.collectAsState()
     val router = LocalRouterProvider.current
     val message = LocalMessageProvider.current
-    val selectedNavigationTitle = navigations
-        .firstOrNull { it.name == selectedNavigationName }
-        ?.let { stringResource(it.titleRes) }
 
     LaunchedEffect(userState.user?.id) {
         userState.user?.id?.let { userId ->
@@ -110,12 +110,6 @@ fun IndexDrawer(
                         style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.primary,
                         maxLines = 1,
-                    )
-                    Text(
-                        text = selectedNavigationTitle ?: stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = accountSubtitle,
@@ -198,7 +192,6 @@ fun IndexDrawer(
         }
 
         DrawerNavigationSection(
-            title = stringResource(R.string.index_drawer_primary_section_title),
             navigations = navigations,
             selectedNavigationName = selectedNavigationName,
             onNavigationSelected = onNavigationSelected,
@@ -208,33 +201,28 @@ fun IndexDrawer(
 
 @Composable
 private fun DrawerNavigationSection(
-    title: String,
     navigations: List<IndexNavigation>,
     selectedNavigationName: String?,
     onNavigationSelected: (String) -> Unit,
 ) {
-    if (navigations.isEmpty()) {
-        return
-    }
-
-    DrawerSectionTitle(title)
-    navigations.forEach { navigation ->
-        DrawerItem(
-            icon = {
-                navigation.icon()
-            },
-            label = {
-                Text(
-                    text = stringResource(navigation.titleRes),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            },
-            selected = selectedNavigationName == navigation.name,
-            onClick = {
-                onNavigationSelected(navigation.name)
-            },
-        )
+    navigations.groupBy { it.groupRes }.forEach { (groupRes, entries) ->
+        if (groupRes != null) {
+            DrawerSectionTitle(stringResource(groupRes))
+        }
+        entries.forEach { navigation ->
+            val isSelected = selectedNavigationName == navigation.name
+            val fullTitle = stringResource(navigation.titleRes)
+            DrawerItem(
+                icon = navigation.icon,
+                label = navigation.title,
+                selected = isSelected,
+                onClick = { onNavigationSelected(navigation.name) },
+                modifier = Modifier.semantics {
+                    contentDescription = fullTitle
+                    selected = isSelected
+                },
+            )
+        }
     }
 }
 

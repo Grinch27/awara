@@ -1,13 +1,10 @@
 package me.rerere.awara.ui.page.index.layout
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material3.DropdownMenu
@@ -16,7 +13,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,78 +28,29 @@ import me.rerere.awara.ui.component.iwara.MEDIA_LIST_MODE_THUMBNAIL
 import me.rerere.awara.ui.component.iwara.rememberMediaListModePreference
 import me.rerere.awara.ui.page.index.IndexNavigation
 
-private val topSwitcherNavigationNames = setOf("video", "image", "forum")
-
 @Composable
 internal fun IndexTopBarTitle(
-    currentNavigation: IndexNavigation?,
-    contentNavigations: List<IndexNavigation>,
-    onNavigationSelected: (String) -> Unit,
+    currentNavigation: IndexNavigation,
     modifier: Modifier = Modifier,
 ) {
-    val switcherNavigations = remember(contentNavigations) {
-        contentNavigations.filter { it.name in topSwitcherNavigationNames }
-    }
-    var expanded by remember { mutableStateOf(false) }
-
-    if (switcherNavigations.isEmpty()) {
-        Text(
-            text = stringResource(currentNavigation?.titleRes ?: R.string.app_name),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = modifier,
-        )
-        return
-    }
-
-    Box(modifier = modifier) {
-        TextButton(
-            onClick = { expanded = true },
-            contentPadding = PaddingValues(horizontal = 0.dp),
-            modifier = Modifier.widthIn(max = 220.dp),
-        ) {
-            Text(
-                text = stringResource(currentNavigation?.titleRes ?: R.string.app_name),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Icon(Icons.Outlined.KeyboardArrowDown, null)
-        }
-
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-        ) {
-            switcherNavigations.forEach { navigation ->
-                DropdownMenuItem(
-                    text = {
-                        Text(stringResource(navigation.titleRes))
-                    },
-                    leadingIcon = navigation.icon,
-                    trailingIcon = {
-                        if (navigation.name == currentNavigation?.name) {
-                            Icon(Icons.Outlined.Check, null)
-                        }
-                    },
-                    onClick = {
-                        onNavigationSelected(navigation.name)
-                        expanded = false
-                    },
-                )
-            }
-        }
-    }
+    Text(
+        text = stringResource(currentNavigation.titleRes),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier,
+    )
 }
 
 @Composable
 internal fun IndexTopBarActions(
+    showViewMenu: Boolean,
     onSearch: () -> Unit,
 ) {
     IconButton(onClick = onSearch) {
         Icon(Icons.Outlined.Search, stringResource(R.string.search))
     }
 
-    IndexViewMenu()
+    if (showViewMenu) IndexViewMenu()
 }
 
 @Composable

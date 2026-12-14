@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import me.rerere.awara.data.feed.toApiParams
@@ -48,19 +49,21 @@ class IndexVM(
 
     val events = MutableSharedFlow<IndexEvent>()
 
+    private var subscriptionJob: Job? = null
+    private var subscriptionGeneration = 0L
+
     init {
-        loadSubscriptions()
         loadVideoList()
         loadImageList()
     }
 
-    private fun buildSubscriptionQuery(): FeedQuery {
+    private fun buildSubscriptionQuery(type: SubscriptionType, page: Int): FeedQuery {
         return FeedQuery(
-            scope = when (state.subscriptionType) {
+            scope = when (type) {
                 SubscriptionType.VIDEO -> FeedScope.SUBSCRIPTION_VIDEO
                 SubscriptionType.IMAGE -> FeedScope.SUBSCRIPTION_IMAGE
             },
-            page = state.subscriptionPage - 1,
+            page = page - 1,
             pageSize = 24,
         )
     }
@@ -85,26 +88,56 @@ class IndexVM(
         )
     }
 
-    fun loadSubscriptions(replaceResults: Boolean = true) {
-        viewModelScope.launch {
+    fun updateSubscriptionSelection(accountId: String?, type: SubscriptionType?) {
+        if (state.subscriptionAccountId != accountId ||
+            (type != null && state.subscriptionType != type)
+        ) {
+            subscriptionJob?.cancel()
+            subscriptionGeneration++
             state = state.copy(
-                subscriptionState = if (replaceResults) UiState.Loading else state.subscriptionState,
-                subscriptionLoadingMore = !replaceResults,
+                subscriptionAccountId = accountId,
+                subscriptionType = type ?: SubscriptionType.VIDEO,
+                subscriptionPage = 1,
+                subscriptionTotal = 0,
+                subscriptionState = UiState.Initial,
+                subscriptionLoadingMore = false,
+                subscriptionHasMore = true,
+                subscriptions = emptyList(),
             )
-            runAPICatching {
-                val param = buildSubscriptionQuery().toApiParams()
-                when (state.subscriptionType) {
+        }
+        if (accountId != null && type != null && state.subscriptionState == UiState.Initial) {
+            loadSubscriptions()
+        }
+    }
+
+    fun loadSubscriptions(replaceResults: Boolean = true) {
+        if (state.subscriptionAccountId == null) return
+        if (!replaceResults && (state.subscriptionState != UiState.Success ||
+                state.subscriptionLoadingMore || !state.subscriptionHasMore)
+        ) return
+
+        val type = state.subscriptionType
+        val page = if (replaceResults) 1 else state.subscriptionPage + 1
+        val generation = ++subscriptionGeneration
+        subscriptionJob?.cancel()
+        state = state.copy(
+            subscriptionState = if (replaceResults) UiState.Loading else state.subscriptionState,
+            subscriptionLoadingMore = !replaceResults,
+        )
+        subscriptionJob = viewModelScope.launch {
+            val result = runAPICatching {
+                val param = buildSubscriptionQuery(type, page).toApiParams()
+                when (type) {
                     SubscriptionType.VIDEO -> mediaRepo.getVideoList(param)
                     SubscriptionType.IMAGE -> mediaRepo.getImageList(param)
                 }
-            }.onSuccess {
-                val mergedList = if (replaceResults) {
-                    it.results
-                } else {
-                    state.subscriptions + it.results
-                }
+            }
+            if (generation != subscriptionGeneration) return@launch
+            result.onSuccess {
+                val mergedList = if (replaceResults) it.results else state.subscriptions + it.results
                 state = state.copy(
                     subscriptions = mergedList,
+                    subscriptionPage = page,
                     subscriptionTotal = it.count,
                     subscriptionState = if (mergedList.isNotEmpty()) UiState.Success else UiState.Empty,
                     subscriptionLoadingMore = false,
@@ -165,11 +198,6 @@ class IndexVM(
                 }
             }
         }
-    }
-
-    fun changeSubscriptionType(it: IndexVM.SubscriptionType) {
-        state = state.copy(subscriptionType = it, subscriptionPage = 1)
-        loadSubscriptions()
     }
 
     fun loadVideoList(replaceResults: Boolean = true) {
@@ -263,10 +291,6 @@ class IndexVM(
     }
 
     fun loadNextSubscriptionPage() {
-        if (state.subscriptionLoadingMore || !state.subscriptionHasMore) {
-            return
-        }
-        state = state.copy(subscriptionPage = state.subscriptionPage + 1)
         loadSubscriptions(replaceResults = false)
     }
 
@@ -305,6 +329,7 @@ class IndexVM(
     }
 
     data class IndexState(
+        val subscriptionAccountId: String? = null,
         val subscriptionState: UiState = UiState.Initial,
         val subscriptionPage: Int = 1,
         val subscriptionTotal: Int = 0,

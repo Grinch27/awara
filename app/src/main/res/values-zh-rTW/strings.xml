@@ -15,6 +15,12 @@
     <string name="confirm">確認</string>
     <string name="cancel">取消</string>
     <string name="index_nav_subscription">訂閱</string>
+    <string name="index_nav_discover">探索</string>
+    <string name="index_nav_discover_video">探索 · 視頻</string>
+    <string name="index_nav_discover_image">探索 · 圖像</string>
+    <string name="index_nav_subscription_video">訂閱 · 視頻</string>
+    <string name="index_nav_subscription_image">訂閱 · 圖像</string>
+    <string name="setting_look_home_default_text">選擇啟動後優先進入探索、訂閱的媒體分支或論壇。</string>
     <string name="setting_title">設置</string>
     <string name="setting_search_placeholder">搜尋設定</string>
     <string name="setting_search_empty">沒有符合目前搜尋的設定項目</string>
