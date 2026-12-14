@@ -187,7 +187,7 @@ tasks.register("reportResolvedVersions") {
         output.resolve("build-environment.txt").writeText(
             "gradle=${gradle.gradleVersion}\n" +
                 "java=${System.getProperty("java.version")}\n" +
-                "compileSdk=37.0\nminSdk=26\ntargetSdk=33\n"
+                "compileSdk=37.1\nminSdk=26\ntargetSdk=33\n"
         )
     }
 }

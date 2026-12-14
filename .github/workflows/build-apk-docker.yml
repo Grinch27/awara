@@ -111,7 +111,7 @@ jobs:
           "${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/android" --sdk="${ANDROID_SDK_ROOT}" sdk install \
             "build-tools/36.0.0" \
             "platform-tools" \
-            "platforms/android-37.0"
+            "platforms/android-37.1"
 
       - name: Sync Gradle wrapper to latest stable
         run: |

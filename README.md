@@ -33,7 +33,7 @@
 ## 开发
 - [架构指南](https://developer.android.com/topic/architecture)
 - Kotlin、Compose、Media3、Room、WorkManager；当前模块为 app、core:model、core:ui、data、feature:search、feature:player。
-- compileSdk 37、targetSdk 33、minSdk 26；ABI 为 arm64-v8a / x86_64。
+- compileSdk 37.1、targetSdk 33、minSdk 26；ABI 为 arm64-v8a / x86_64。
 - 保留最新稳定 Gradle 和依赖解析策略，实际工具链以成功 CI 的报告为准。
 - APK 编译和 JVM 回归在 GitHub Actions 完成；设备安装、真实账号/CDN 和窗口布局验收另行记录。
 
