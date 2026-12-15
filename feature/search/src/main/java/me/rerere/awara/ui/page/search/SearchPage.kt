@@ -1,8 +1,7 @@
 package me.rerere.awara.ui.page.search
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -17,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -50,14 +48,16 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.Tab
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -125,6 +125,7 @@ fun SearchPage(
     var saveHistory by rememberBooleanPreference("search.save_history", true)
     var recentQueriesRaw by rememberStringPreference(key = "search.recent_queries", default = "")
     var searchBarActive by rememberSaveable { mutableStateOf(false) }
+    var filterPanelExpanded by remember { mutableStateOf(false) }
     var initialRouteApplied by rememberSaveable(initialSearchType, initialTag) { mutableStateOf(false) }
     var lastLoadMoreItemCount by remember { mutableStateOf(-1) }
     val gridState = key(vm.state.resultKey) { rememberLazyStaggeredGridState() }
@@ -208,6 +209,7 @@ fun SearchPage(
     }
 
     fun submitSearch() {
+        filterPanelExpanded = false
         persistRecentQuery()
         lastLoadMoreItemCount = -1
         vm.submitSearch()
@@ -215,6 +217,7 @@ fun SearchPage(
     }
 
     fun updateSearchType(type: String) {
+        filterPanelExpanded = false
         lastLoadMoreItemCount = -1
         vm.updateSearchType(type)
     }
@@ -291,17 +294,8 @@ fun SearchPage(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(
-                    width = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                ),
-                shape = RoundedCornerShape(24.dp),
-                tonalElevation = 2.dp,
+            Column(
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -310,9 +304,9 @@ fun SearchPage(
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        SearchHeaderIconButton(onClick = onBack) {
+                        IconButton(onClick = onBack) {
                             Icon(Icons.Outlined.ArrowBack, contentDescription = "Back")
                         }
                         DockedSearchBar(
@@ -321,33 +315,20 @@ fun SearchPage(
                             onQueryChange = { vm.query = it.take(2048) },
                             onSearch = { submitSearch() },
                             active = searchBarActive,
-                            onActiveChange = { searchBarActive = it },
+                            onActiveChange = {
+                                searchBarActive = it
+                                if (it) filterPanelExpanded = false
+                            },
                             shape = RoundedCornerShape(18.dp),
                             tonalElevation = 0.dp,
                             placeholder = {
                                 Text(stringResource(R.string.search_hint_media))
                             },
-                            leadingIcon = {
-                                Icon(Icons.Outlined.Search, null)
-                            },
                             trailingIcon = {
-                                IconButton(
-                                    onClick = {
-                                        if (searchBarActive && vm.query.isNotBlank()) {
-                                            vm.query = ""
-                                        } else {
-                                            submitSearch()
-                                        }
-                                    },
-                                ) {
-                                    Icon(
-                                        imageVector = if (searchBarActive && vm.query.isNotBlank()) {
-                                            Icons.Outlined.Close
-                                        } else {
-                                            Icons.Outlined.Search
-                                        },
-                                        contentDescription = null,
-                                    )
+                                if (vm.query.isNotBlank()) {
+                                    IconButton(onClick = { vm.query = "" }) {
+                                        Icon(Icons.Outlined.Close, stringResource(android.R.string.cancel))
+                                    }
                                 }
                             },
                             content = {
@@ -384,20 +365,13 @@ fun SearchPage(
                                             leadingContent = {
                                                 Icon(Icons.Outlined.History, null)
                                             },
-                                            modifier = Modifier.fillMaxWidth(),
+                                            modifier = Modifier.fillMaxWidth().clickable {
+                                                vm.query = recentQuery
+                                                submitSearch()
+                                            },
                                             trailingContent = {
-                                                Row(verticalAlignment = Alignment.CenterVertically) {
                                                 IconButton(onClick = { recentQueriesRaw = recentQueries.filterNot { it == recentQuery }.joinToString("\n") }) {
                                                     Icon(Icons.Outlined.Close, stringResource(R.string.search_remove_history))
-                                                }
-                                                FilledTonalButton(
-                                                    onClick = {
-                                                        vm.query = recentQuery
-                                                        submitSearch()
-                                                    },
-                                                ) {
-                                                    Text(stringResource(R.string.search_apply_recent_action))
-                                                }
                                                 }
                                             },
                                         )
@@ -405,54 +379,39 @@ fun SearchPage(
                                 }
                             },
                         )
+                        IconButton(onClick = ::submitSearch) {
+                            Icon(Icons.Outlined.Search, stringResource(R.string.search))
+                        }
                     }
 
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        SearchTypes.all.fastForEach { type ->
-                            SearchTypeChip(
-                                modifier = Modifier.widthIn(min = 78.dp),
-                                selected = vm.state.searchType == type,
-                                label = searchTypeLabel(type),
-                                onClick = { updateSearchType(type) },
-                            )
+                        PrimaryScrollableTabRow(
+                            selectedTabIndex = SearchTypes.all.indexOf(vm.state.searchType).coerceAtLeast(0),
+                            modifier = Modifier.weight(1f),
+                            edgePadding = 0.dp,
+                        ) {
+                            SearchTypes.all.fastForEach { type ->
+                                Tab(
+                                    selected = vm.state.searchType == type,
+                                    onClick = { updateSearchType(type) },
+                                    text = { Text(searchTypeLabel(type)) },
+                                )
+                            }
+                        }
+                        if (isMediaSearch) {
+                            IconButton(onClick = {
+                                searchBarActive = false
+                                filterPanelExpanded = true
+                            }) {
+                                Icon(Icons.Outlined.FilterList, stringResource(R.string.search_summary_filters_title))
+                            }
                         }
                     }
 
-                    if (isMediaSearch) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            SortDropdown(
-                                modifier = Modifier.widthIn(min = 118.dp, max = 168.dp),
-                                selectedSort = currentSortValue,
-                                onValueChange = ::updateMediaSort,
-                            )
-                            RatingDropdown(
-                                modifier = Modifier.widthIn(min = 118.dp, max = 168.dp),
-                                selectedRating = currentRatingValue,
-                                onValueChange = ::updateRating,
-                            )
-                            DateDropdown(
-                                modifier = Modifier.widthIn(min = 132.dp, max = 180.dp),
-                                selectedDateValue = currentDateFilterValue,
-                                onValueChange = ::updateDateFilter,
-                            )
-                            TagBrowseButton(
-                                modifier = Modifier.widthIn(min = 148.dp, max = 220.dp),
-                                selectedTags = currentTagFilterValues,
-                                onTagSelected = ::addTagFilter,
-                                onTagRemove = ::removeMediaFilter,
-                            )
-                        }
-                    } else if (vm.state.searchType == SearchTypes.USER) {
+                    if (vm.state.searchType == SearchTypes.USER) {
                         UserSearchHintBanner(modifier = Modifier.fillMaxWidth())
                     }
                 }
@@ -467,12 +426,10 @@ fun SearchPage(
                 style = MaterialTheme.typography.labelLarge,
             )
 
-            Surface(
+            Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.12f),
-                shape = MaterialTheme.shapes.extraLarge,
             ) {
                 UiStateBox(
                     modifier = Modifier.fillMaxSize(),
@@ -576,6 +533,45 @@ fun SearchPage(
                         }
                     }
                 }
+            }
+        }
+    }
+
+    // Existing controls apply immediately; the modal only changes their presentation.
+    if (filterPanelExpanded && isMediaSearch && !searchBarActive) {
+        ModalBottomSheet(
+            onDismissRequest = { filterPanelExpanded = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        stringResource(R.string.search_summary_filters_title),
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    IconButton(onClick = { filterPanelExpanded = false }) {
+                        Icon(Icons.Outlined.Close, stringResource(android.R.string.cancel))
+                    }
+                }
+                SortDropdown(Modifier.fillMaxWidth(), currentSortValue, ::updateMediaSort)
+                RatingDropdown(Modifier.fillMaxWidth(), currentRatingValue, ::updateRating)
+                DateDropdown(Modifier.fillMaxWidth(), currentDateFilterValue, ::updateDateFilter)
+                TagBrowseButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    selectedTags = currentTagFilterValues,
+                    onTagSelected = ::addTagFilter,
+                    onTagRemove = ::removeMediaFilter,
+                )
             }
         }
     }
