@@ -48,7 +48,7 @@
 
 ## 4. 本批已实现
 - UI-R2-A/B：宽窗采用全高 NavigationRail，外层统一消费水平安全 Insets，Rail 内部支持纵向滚动；Android 构建和设备验收以本批实际结果为准。
-- 临时过渡构建：applicationId 采用 UTC 构建起始时间生成 gh.dYYMMDD.tHHMMSS，CI 每个 Job 生成一次并复用；namespace 保持 me.rerere.awara，正式包名恢复待后续确认。应用数据按安装 ID 隔离。
+- 临时过渡构建：CI applicationId 使用 UTC 构建日期与 GITHUB_RUN_ID，格式 gh.dYYMMDD.rRUN_ID；无 GITHUB_RUN_ID 的本地构建保留 gh.dYYMMDD.tHHMMSS。namespace 保持 me.rerere.awara，正式包名恢复待后续确认。应用数据按安装 ID 隔离。
 - 从 dev 功能基线整合 main 的 CI 规范及当前 AGENTS.md，保留 SDK 安装与依赖升级策略。
 - 登录密码仅保留内存；清除旧 login.password 与明文 Token 偏好。
 - 保留凭据迁移到 Android Keystore AES/GCM 加密文件，文件不进入系统备份。
