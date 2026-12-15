@@ -66,21 +66,24 @@ fun CommentList(
     onBack: () -> Unit,
     onPush: (String) -> Unit,
     onPostReply: (CommentCreationDto) -> Unit,
+    active: Boolean = true,
 ) {
     val currentComment = state.stack.last()
     val listState = rememberLazyListState()
     var replying by remember { mutableStateOf(false) }
     var replyTo by remember { mutableStateOf<Comment?>(null) }
 
-    LoadMoreEffect(
-        listState = listState,
-        itemCount = currentComment.comments.size,
-        hasMore = currentComment.hasMore,
-        loadingMore = currentComment.loadingMore,
-        onLoadMore = onLoadMore,
-    )
+    if (active) {
+        LoadMoreEffect(
+            listState = listState,
+            itemCount = currentComment.comments.size,
+            hasMore = currentComment.hasMore,
+            loadingMore = currentComment.loadingMore,
+            onLoadMore = onLoadMore,
+        )
+    }
 
-    BackHandler(state.stack.size > 1) {
+    BackHandler(active && state.stack.size > 1) {
         onBack()
         replyTo = null
     }

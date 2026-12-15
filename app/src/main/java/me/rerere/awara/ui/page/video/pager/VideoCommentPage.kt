@@ -13,10 +13,11 @@ import me.rerere.awara.ui.component.iwara.comment.CommentList
 import me.rerere.awara.ui.page.video.VideoVM
 
 @Composable
-fun VideoCommentPage(vm: VideoVM) {
+fun VideoCommentPage(vm: VideoVM, active: Boolean = true) {
     CommentList(
         modifier = Modifier.consumeWindowInsets(WindowInsets.navigationBars),
         state = vm.state.commentState,
+        active = active,
         contentPadding = WindowInsets.navigationBars.asPaddingValues(),
         onLoadMore = vm::loadNextComments,
         onPush = {

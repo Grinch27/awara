@@ -1,40 +1,33 @@
 package me.rerere.awara.ui.page.video.pager
 
-// TODO(user): Decide whether related videos on phone detail should stay below comments or move into a collapsed secondary block after more device testing.
-// TODO(agent): If overview metadata later gains playlist note editing or translation, split the reusable header section into smaller cards instead of growing one long column.
+// Requirements: shared overview order is author, title, metadata, description, tags, actions, related.
+// Verify: compact layouts, preserved action callbacks, private state and related grid behavior.
 
 import android.Manifest
 import android.net.Uri
 import android.os.Build
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.PlaylistAdd
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,10 +39,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -111,6 +104,14 @@ fun VideoOverviewPage(vm: VideoVM) {
                     VideoOverviewHeaderSection(vm = vm)
                 }
 
+                if (state.relatedVideos.isNotEmpty()) {
+                    item(span = StaggeredGridItemSpan.FullLine) {
+                        Text(
+                            stringResource(R.string.video_related_title),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
+                }
                 items(state.relatedVideos) {
                     MediaCard(media = it, listMode = listMode)
                 }
@@ -125,7 +126,6 @@ fun VideoOverviewHeaderSection(
     modifier: Modifier = Modifier,
 ) {
     val state = vm.state
-    val router = LocalRouterProvider.current
     if (state.private) {
         Column(
             modifier = modifier,
@@ -146,22 +146,13 @@ fun VideoOverviewHeaderSection(
             modifier = modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            VideoInfoCard(
-                video = video,
-                vm = vm,
-            )
             AuthorCard(
                 user = video.user,
                 onClickSub = {
                     vm.followOrUnfollow()
                 }
             )
-            TagRow(
-                tags = video.tags,
-                onTagClick = { tag ->
-                    router.navigate("search?type=video&tag=${Uri.encode(tag.id)}")
-                },
-            )
+            VideoInfoCard(video = video, vm = vm)
         }
     }
 }
@@ -169,7 +160,8 @@ fun VideoOverviewHeaderSection(
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
 private fun VideoInfoCard(video: Video, vm: VideoVM) {
-    val (expand, setExpand) = remember { mutableStateOf(false) }
+    var expand by rememberSaveable(video.id) { mutableStateOf(false) }
+    val router = LocalRouterProvider.current
     val context = LocalContext.current
     val message = LocalMessageProvider.current
     val scope = rememberCoroutineScope()
@@ -182,40 +174,23 @@ private fun VideoInfoCard(video: Video, vm: VideoVM) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.padding(8.dp),
         ) {
-            Column {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = video.title,
-                        style = MaterialTheme.typography.titleLarge,
-                        maxLines = if (expand) Int.MAX_VALUE else 1,
-                        modifier = Modifier.weight(1f)
-                    )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = video.title,
+                    style = MaterialTheme.typography.titleLarge,
+                    maxLines = if (expand) Int.MAX_VALUE else 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = { expand = !expand }) {
                     Icon(
                         imageVector = if (expand) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
-                        contentDescription = "More",
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .fillMaxHeight()
-                            .aspectRatio(1f)
-                            .clickable {
-                                setExpand(!expand)
-                            }
-                    )
-                }
-
-                if (!video.body.isNullOrBlank() && expand) {
-                    RichText(
-                        text = video.body.trim(),
-                        style = MaterialTheme.typography.bodySmall,
-                        overflow = TextOverflow.Ellipsis,
-                        onLinkClick = {
-                            context.openUrl(it)
-                        }
+                        contentDescription = stringResource(
+                            if (expand) R.string.video_related_collapse else R.string.video_related_expand,
+                        ),
                     )
                 }
             }
@@ -240,6 +215,21 @@ private fun VideoInfoCard(video: Video, vm: VideoVM) {
                     )
                 }
             }
+
+            if (!video.body.isNullOrBlank() && expand) {
+                RichText(
+                    text = video.body.trim(),
+                    style = MaterialTheme.typography.bodySmall,
+                    overflow = TextOverflow.Ellipsis,
+                    onLinkClick = { context.openUrl(it) },
+                )
+            }
+            TagRow(
+                tags = video.tags,
+                onTagClick = { tag ->
+                    router.navigate("search?type=video&tag=${Uri.encode(tag.id)}")
+                },
+            )
 
             Row {
                 val permissionState = rememberPermissionState(
@@ -295,10 +285,6 @@ private fun VideoInfoCard(video: Video, vm: VideoVM) {
                     onClick = { context.shareLink("https://www.iwara.tv/video/${vm.id}") }
                 ) {
                     Icon(Icons.Outlined.Share, null)
-                }
-
-                IconButton(onClick = { /*TODO*/ }) {
-                    Icon(Icons.Outlined.Translate, null)
                 }
 
                 Spacer(modifier = Modifier.weight(1f))
