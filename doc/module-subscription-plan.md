@@ -47,6 +47,7 @@
 - worker/DownloadWorker.kt：持久任务 ID、公共下载客户端、响应关闭、有限重试及校验续传。
 
 ## 4. 本批已实现
+- UI-R3-A/B：共享媒体卡片视频封面统一 16:9，图片使用 Coil 已解码缩略图宽高比及 Fit，未知比例时 4:3 占位；保持原缓存键、完全拦截、模糊及会话隔离。R3-D 首次解码清晰度、瀑布流重排、极端比例及实际请求次数仍待设备验证。
 - UI-R2-A/B：宽窗采用全高 NavigationRail，外层统一消费水平安全 Insets，Rail 内部支持纵向滚动；Android 构建和设备验收以本批实际结果为准。
 - 临时过渡构建：CI applicationId 使用 UTC 构建日期与 GITHUB_RUN_ID，格式 gh.dYYMMDD.rRUN_ID；无 GITHUB_RUN_ID 的本地构建保留 gh.dYYMMDD.tHHMMSS。namespace 保持 me.rerere.awara，正式包名恢复待后续确认。应用数据按安装 ID 隔离。
 - 从 dev 功能基线整合 main 的 CI 规范及当前 AGENTS.md，保留 SDK 安装与依赖升级策略。

@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -41,16 +42,24 @@ fun CompactMediaCard(
             val coverWidth = (maxWidth * .36f).coerceIn(96.dp, 160.dp)
             @Composable
             fun Cover(coverModifier: Modifier) {
-                Box(coverModifier.background(MaterialTheme.colorScheme.surfaceVariant)) {
-                    MediaThumbnail(id = (if (media.image) "image:" else "video:") + media.id,
-                        url = media.thumbnail, modifier = Modifier.fillMaxSize())
+                val frame = if (media.image) coverModifier else coverModifier.aspectRatio(16f / 9f)
+                Box(frame.background(MaterialTheme.colorScheme.surfaceVariant)) {
+                    MediaThumbnail(
+                        id = (if (media.image) "image:" else "video:") + media.id,
+                        url = media.thumbnail,
+                        modifier = if (media.image) Modifier.fillMaxWidth() else Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Fit,
+                        preserveAspectRatio = media.image,
+                    )
                     if (media.isPrivate || selected) {
-                        Text(if (selected) "✓" else privateLabel,
-                            style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)
-                                .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(4.dp))
-                                .padding(horizontal = 4.dp, vertical = 2.dp),
-                            color = MaterialTheme.colorScheme.onSecondaryContainer)
+                        Box(Modifier.matchParentSize()) {
+                            Text(if (selected) "✓" else privateLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)
+                                    .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(4.dp))
+                                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                                color = MaterialTheme.colorScheme.onSecondaryContainer)
+                        }
                     }
                 }
             }
@@ -73,12 +82,12 @@ fun CompactMediaCard(
             }
             if (listMode == MEDIA_LIST_MODE_THUMBNAIL) {
                 Column {
-                    Cover(Modifier.fillMaxWidth().aspectRatio(if (media.image) 4f / 3f else 16f / 9f))
+                    Cover(Modifier.fillMaxWidth())
                     Box(Modifier.padding(horizontal = 6.dp, vertical = 6.dp)) { Metadata(false) }
                 }
             } else {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Cover(Modifier.width(coverWidth).aspectRatio(4f / 3f))
+                    Cover(Modifier.width(coverWidth))
                     Box(Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 6.dp)) { Metadata(true) }
                 }
             }
