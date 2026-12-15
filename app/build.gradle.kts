@@ -1,5 +1,10 @@
 // TODO: If the Gradle 9 build still fails after this pass, the next likely upgrade surface is the Compose/Accompanist dependency set rather than app business code.
 // TODO: If memory leak analysis is needed again later, prefer an explicit opt-in debug flavor over shipping LeakCanary in the default debug install.
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
 plugins {
     id("awara.android.application")
     id("awara.android.compose")
@@ -7,11 +12,27 @@ plugins {
     id("awara.kotlin.serialization")
 }
 
+// TODO(user): Restore the official application ID after the temporary UI iteration phase.
+// Keep one UTC build timestamp across CI tasks; a local invocation may supply the same environment variable.
+// Risk: distinct application IDs do not share installed app data; simultaneous builds may share a second.
+// Verify: merged manifest/APK application ID and the recorded application ID agree.
+val buildTimestamp = providers.environmentVariable("AWARA_BUILD_TIMESTAMP")
+    .orElse(providers.provider {
+        DateTimeFormatter.ofPattern("yyMMdd.HHmmss", Locale.ROOT)
+            .withZone(ZoneOffset.UTC)
+            .format(Instant.now())
+    })
+    .get()
+require(Regex("[0-9]{6}\\.[0-9]{6}").matches(buildTimestamp)) {
+    "AWARA_BUILD_TIMESTAMP must use UTC yyMMdd.HHmmss"
+}
+val temporaryApplicationId = "gh.d${buildTimestamp.substringBefore('.')}.t${buildTimestamp.substringAfter('.')}"
+
 android {
     namespace = "me.rerere.awara"
 
     defaultConfig {
-        applicationId = "me.rerere.awara"
+        applicationId = temporaryApplicationId
         versionCode = 10
         versionName = "1.1.0"
 
@@ -170,6 +191,7 @@ tasks.register("reportResolvedVersions") {
     doLast {
         val output = layout.buildDirectory.dir("reports/versions").get().asFile
         output.mkdirs()
+        output.resolve("application-id.txt").writeText("$temporaryApplicationId\n")
         val names = listOf(
             "debugCompileClasspath", "debugRuntimeClasspath",
             "releaseCompileClasspath", "releaseRuntimeClasspath",

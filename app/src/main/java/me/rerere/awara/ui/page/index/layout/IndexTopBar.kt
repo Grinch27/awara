@@ -1,7 +1,11 @@
 package me.rerere.awara.ui.page.index.layout
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Explore
@@ -28,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -92,13 +97,20 @@ internal fun IndexTaskNavigation(
     val selected = IndexTask.fromSection(current.name)
     if (rail) {
         NavigationRail {
-            IndexTask.entries.forEach { task ->
-                NavigationRailItem(
-                    selected = selected == task,
-                    onClick = { if (selected != task) onNavigationSelected(task.entryName) },
-                    icon = { IndexTaskIcon(task) },
-                    label = { IndexTaskLabel(task) },
-                )
+            // Keep all tasks reachable when the available rail height is constrained.
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                IndexTask.entries.forEach { task ->
+                    NavigationRailItem(
+                        selected = selected == task,
+                        onClick = { if (selected != task) onNavigationSelected(task.entryName) },
+                        icon = { IndexTaskIcon(task) },
+                        label = { IndexTaskLabel(task) },
+                    )
+                }
             }
         }
     } else {

@@ -119,6 +119,10 @@ jobs:
           chmod +x gradlew
           bash ./scripts/sync-gradle-wrapper.sh
 
+      - name: Set temporary application ID timestamp
+        run: |
+          printf 'AWARA_BUILD_TIMESTAMP=%s\n' "$(date -u +%y%m%d.%H%M%S)" >> "$GITHUB_ENV"
+
       - name: Build debug APK
         env:
           JAVA_HOME: /usr/lib/jvm/java-21-openjdk-amd64

@@ -82,6 +82,10 @@ jobs:
               "platforms;android-37.1" "build-tools;36.0.0"
           fi
 
+      - name: Set temporary application ID timestamp
+        run: |
+          printf 'AWARA_BUILD_TIMESTAMP=%s\n' "$(date -u +%y%m%d.%H%M%S)" >> "$GITHUB_ENV"
+
       - name: Run focused JVM regression tests
         if: matrix.build_type == 'debug'
         run: ./gradlew testDebugUnitTest --stacktrace
